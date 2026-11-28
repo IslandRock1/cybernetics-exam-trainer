@@ -1,0 +1,12 @@
+Hi all,
+
+I hope you are enjoying developing your robots!
+
+As mentioned in class, the minimum requirement for the project is to stabilize the ball at the center using a PID controller. This can be achieved by following the steps provided in the GitHub.
+
+For those who would like to go further, bonus points will be awarded for successfully implementing an LQR controller and/or a Kalman filter.
+
+The project assessment will consist of two components:
+
+Project report: Approximately 20 pages describing your project, including the design, implementation, methodology, results, and discussion. You do not need to attach your source code.
+Oral presentation and examination: Each group will give a 10-minute presentation of its project, followed by an individual Q&A session of 10-15 minutes per student. The individual Q&A will assess each student's understanding of the project, including the theoretical concepts, implementation, and results.

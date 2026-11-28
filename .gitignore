@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Leaderboard database: player profiles, tokens and recovery-code hashes.
+# Never commit this; it lives only on the machine running the server.
+server/data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Python build cache
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Course material is not redistributed (copyrighted lecture PDFs and transcripts).
+*.pdf
+extracted/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
