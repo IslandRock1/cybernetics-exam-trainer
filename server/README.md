@@ -26,6 +26,7 @@ node server/server.js
 
 Then open:
 
+- **Hosted instance:** <https://cyberneticsleaderboard.oysteinmb.no>
 - **This machine:** <http://localhost:8086>
 - **Other devices on the LAN:** `http://YOUR-MACHINE-IP:8086`
 
@@ -55,10 +56,14 @@ node server/server.js
 ```
 
 The app itself resolves the API URL automatically when it is served by this
-server. If you open `Cybernetics_Exam_Trainer.html` as a local file instead, enter
-`http://YOUR-MACHINE-IP:8086` in **Settings → Arena & leaderboard → Server URL**.
+server. If you open `Cybernetics_Exam_Trainer.html` as a local file instead,
+enter `https://cyberneticsleaderboard.oysteinmb.no` (or your own server URL) in
+**Settings → Arena & leaderboard → Server URL**.
 
 ## Letting other devices connect
+
+The hosted instance at <https://cyberneticsleaderboard.oysteinmb.no> is
+reachable from anywhere. The steps below are for running your own copy on a LAN.
 
 1. Find the machine's LAN IP:
 
@@ -80,9 +85,11 @@ server. If you open `Cybernetics_Exam_Trainer.html` as a local file instead, ent
 On Linux, allow the port with `ufw allow 8086/tcp` or the equivalent for your
 firewall.
 
-> The server uses plain HTTP. That is fine on a trusted home/class LAN. If you
-> expose it to the public internet, put it behind HTTPS (Caddy, nginx, or a
-> tunnel) and do not send the admin key over plain HTTP.
+> Locally the server speaks plain HTTP, which is fine on a trusted home/class
+> LAN. The hosted instance is served over HTTPS at
+> <https://cyberneticsleaderboard.oysteinmb.no>. If you expose your own copy to
+> the public internet, put it behind HTTPS (Caddy, nginx, or a tunnel) and
+> never send the admin key over plain HTTP.
 
 ## Joining and recovering a profile
 
@@ -102,6 +109,10 @@ Set `ADMIN_KEY` before starting the server. Then:
 - **In the app:** **Settings → Arena & leaderboard → Admin tools**, paste the
   key, and load players. You can rename, hide, or delete players.
 - **With curl / PowerShell:** send the key in `X-Admin-Key`.
+
+The examples below target the local server. Replace `http://localhost:8086`
+with `https://cyberneticsleaderboard.oysteinmb.no` to administer the hosted
+leaderboard.
 
 ```powershell
 # List players

@@ -6,6 +6,9 @@ Offline, single-file study app for **AIS4001 Cybernetics and Robot Control**.
 > not included in this repository. What is here is the trainer itself and the
 > optional Arena server.
 
+**Hosted instance:** <https://cyberneticsleaderboard.oysteinmb.no> — the app and
+the shared leaderboard.
+
 - **Dashboard** — exam-aware adaptive plan, review forecast, lecture mastery and a mistake summary.
 - **Arena** — optional leaderboard with XP, levels, badges, daily quests, titles, themes, banners, avatar frames and badge showcases.
 - **Study** — SM-2 spaced-repetition flashcards with keyboard grading.
@@ -59,9 +62,12 @@ port (`8086`), database and player profiles.
 
 ### Joining
 
-If the app is served by the server, the API URL is detected automatically. If
-you open `Cybernetics_Exam_Trainer.html` as a local file, enter the server URL
-in **Settings → Arena & leaderboard**, e.g. `http://192.168.1.20:8086`.
+If the app is served by the server, the API URL is detected automatically. That
+is the case for the hosted instance at
+<https://cyberneticsleaderboard.oysteinmb.no>. If you open
+`Cybernetics_Exam_Trainer.html` as a local file, enter
+`https://cyberneticsleaderboard.oysteinmb.no` (or your own server URL) in
+**Settings → Arena & leaderboard**.
 
 ## LaTeX and formulas
 
@@ -117,8 +123,8 @@ no server, account or internet connection.
 }
 ```
 
-Leave it blank to use the page origin automatically, or override it in
-Settings. The default server port is **8086**.
+Leave it blank to use the page origin automatically (as the hosted instance
+does), or override it in Settings. The default server port is **8086**.
 
 ## Server
 
@@ -127,8 +133,9 @@ Settings. The default server port is **8086**.
 node server/server.js
 ```
 
-Then open <http://localhost:8086>. See `server/README.md` for the LAN setup,
-firewall rule, admin key, backup and troubleshooting.
+Then open <http://localhost:8086> — or the hosted instance at
+<https://cyberneticsleaderboard.oysteinmb.no>. See `server/README.md` for the
+LAN setup, firewall rule, admin key, backup and troubleshooting.
 
 ## Validate
 

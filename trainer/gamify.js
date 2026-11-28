@@ -974,7 +974,7 @@
     if (!state.player) {
       if (!apiBase()) {
         return '<div class="panel-head"><div><h2>Join the Arena</h2><div class="panel-sub">The leaderboard needs a server URL before you can join.</div></div></div>' +
-          '<div class="empty" style="padding:1.2rem"><div class="e-ico">🌐</div><p>Open Settings and enter the server URL, for example <code>http://192.168.1.20:8086</code>.</p><button class="btn btn-primary" data-action="nav" data-route="settings">Open Settings</button></div>';
+          '<div class="empty" style="padding:1.2rem"><div class="e-ico">🌐</div><p>Open Settings and enter the server URL, for example <code>https://cyberneticsleaderboard.oysteinmb.no</code>.</p><button class="btn btn-primary" data-action="nav" data-route="settings">Open Settings</button></div>';
       }
       return '<div class="panel-head"><div><h2>Join the Arena</h2><div class="panel-sub">Pick a nickname. No password — the server gives you a recovery code.</div></div><span class="badge gold">Honor-system board</span></div>' +
         (joinError ? '<div class="feedback no">' + esc(joinError) + '</div>' : '') +
@@ -1248,7 +1248,7 @@
     return '<section class="panel">' +
       '<h2>Arena &amp; leaderboard</h2>' +
       '<div id="arenaSettingsStatus">' + statusHtml() + '</div>' +
-      '<div class="field" style="margin-top:.8rem"><label for="apiBase">Server URL</label><input id="apiBase" type="url" placeholder="http://192.168.1.20:8086" value="' + esc(base) + '"><span class="hint">Leave blank to use the page origin automatically. If you open Cybernetics_Exam_Trainer.html as a local file, enter <code>http://YOUR-IP:8086</code>.</span></div>' +
+      '<div class="field" style="margin-top:.8rem"><label for="apiBase">Server URL</label><input id="apiBase" type="url" placeholder="https://cyberneticsleaderboard.oysteinmb.no" value="' + esc(base) + '"><span class="hint">Leave blank to use the page origin automatically. If you open Cybernetics_Exam_Trainer.html as a local file, enter <code>https://cyberneticsleaderboard.oysteinmb.no</code>.</span></div>' +
       '<div class="row"><button class="btn btn-primary" data-action="gamify-save-api">Save URL</button><button class="btn" data-action="gamify-test-api">Test connection</button><button class="btn" data-action="gamify-sync">Sync now</button></div>' +
       '<p class="hint">Resolved API: <code>' + esc(resolved || 'not set') + '</code></p>' +
       (state.player
