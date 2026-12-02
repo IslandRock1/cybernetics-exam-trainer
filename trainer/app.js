@@ -174,6 +174,7 @@ function defaultStore() {
       correct: 0,
       byDay: {},
       quizzes: [],
+      quizRecent: [],
       orals: [],
       defenses: [],
       streak: { current: 0, best: 0, last: '' },
@@ -195,6 +196,7 @@ function loadStore() {
       stats: {
         ...d.stats, ...(s.stats || {}),
         quizzes: Array.isArray((s.stats || {}).quizzes) ? s.stats.quizzes : [],
+        quizRecent: Array.isArray((s.stats || {}).quizRecent) ? s.stats.quizRecent : [],
         orals: Array.isArray((s.stats || {}).orals) ? s.stats.orals : [],
         defenses: Array.isArray((s.stats || {}).defenses) ? s.stats.defenses : [],
         streak: { ...d.stats.streak, ...((s.stats || {}).streak || {}) },
@@ -509,10 +511,100 @@ function lectureChips(selected, action) {
   return h;
 }
 
+function parseSlideNumbers(source) {
+  const text = String(source || '').replace(/[\u2013\u2014]/g, '-');
+  const match = text.match(/slides?\s+([0-9][0-9,\s-]*)/i);
+  if (!match) return [];
+  const numbers = new Set();
+  for (const part of match[1].split(',')) {
+    const piece = part.trim();
+    if (!piece) continue;
+    const range = piece.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (range) {
+      const from = parseInt(range[1], 10);
+      const to = parseInt(range[2], 10);
+      for (let n = Math.min(from, to); n <= Math.max(from, to) && n - from < 100; n++) numbers.add(n);
+    } else {
+      const n = parseInt(piece, 10);
+      if (Number.isFinite(n)) numbers.add(n);
+    }
+  }
+  return Array.from(numbers).filter(n => n > 0).sort((a, b) => a - b);
+}
+
+function slideDbFor(lecture) {
+  return window.SLIDES && lecture && window.SLIDES[lecture] ? window.SLIDES[lecture] : null;
+}
+
+function hasSlidesFor(c) {
+  const db = slideDbFor(c && c.lecture);
+  if (!db) return false;
+  return parseSlideNumbers(c.source).some(n => !!db.slides[String(n)]);
+}
+
 function sourceTag(c) {
   if (!store.settings.showSource || !c.source) return '';
+  if (hasSlidesFor(c)) {
+    return `<button type="button" class="badge source-badge" data-action="toggle-slide" data-lecture="${esc(c.lecture || '')}" data-source="${esc(c.source)}" aria-expanded="false" title="Show the lecture slide"><span class="source-eye" aria-hidden="true">▸</span> ${esc(c.source)}</button>`;
+  }
   return '<span class="badge">' + esc(c.source) + '</span>';
 }
+
+let slideViewer = null;
+
+function closeSlideViewer() {
+  if (slideViewer && slideViewer.parentNode) slideViewer.parentNode.removeChild(slideViewer);
+  slideViewer = null;
+  document.querySelectorAll('[data-action="toggle-slide"][aria-expanded="true"]').forEach(el => el.setAttribute('aria-expanded', 'false'));
+}
+
+function openSlideViewer(lecture, source) {
+  const numbers = parseSlideNumbers(source);
+  const db = slideDbFor(lecture);
+  const figures = numbers.map(n => {
+    const src = db && db.slides[String(n)];
+    if (!src) return '';
+    return `<figure class="slide-figure"><img src="${src}" alt="${esc(lecture)} slide ${n}" loading="lazy"><figcaption>${esc(lecture)} · Slide ${n}</figcaption></figure>`;
+  }).filter(Boolean);
+  if (!figures.length) {
+    toast('No slide images are bundled for ' + (lecture || 'this question') + '. Rebuild with the lecture PDFs to add them.');
+    return;
+  }
+  closeSlideViewer();
+  const multiple = figures.length > 1;
+  slideViewer = document.createElement('div');
+  slideViewer.className = 'slide-overlay';
+  slideViewer.setAttribute('role', 'dialog');
+  slideViewer.setAttribute('aria-modal', 'true');
+  slideViewer.setAttribute('aria-label', 'Lecture slide for ' + source);
+  slideViewer.innerHTML = `<div class="slide-dialog">
+    <div class="slide-head">
+      <div><span class="badge accent">${esc(lecture || 'Lecture')}</span> <strong>${esc(source)}</strong>${multiple ? ` <span class="hint">${figures.length} slides</span>` : ''}</div>
+      <button type="button" class="btn btn-sm" data-action="close-slide">Close ✕</button>
+    </div>
+    <div class="slide-body${multiple ? ' multi' : ''}">${figures.join('')}</div>
+    <p class="hint slide-foot">The image is the slide from the lecture PDF. Click outside or press Esc to close.</p>
+  </div>`;
+  document.body.appendChild(slideViewer);
+}
+
+function toggleSlide(el) {
+  const lecture = el.dataset.lecture || '';
+  const source = el.dataset.source || '';
+  if (slideViewer && slideViewer.dataset.lecture === lecture && slideViewer.dataset.source === source) {
+    closeSlideViewer();
+    return;
+  }
+  openSlideViewer(lecture, source);
+  if (slideViewer) {
+    slideViewer.dataset.lecture = lecture;
+    slideViewer.dataset.source = source;
+    document.querySelectorAll('[data-action="toggle-slide"]').forEach(b => {
+      b.setAttribute('aria-expanded', String(b === el));
+    });
+  }
+}
+
 
 function typeLabel(t) {
   return { basic: 'Recall', cloze: 'Fill the gap', formula: 'Formula', explain: 'Explain', numeric: 'Calculation', list: 'List' }[t] || 'Recall';
@@ -1368,7 +1460,7 @@ function oralQuestionView() {
   return `<div class="oral-shell">
     <div class="study-top"><button class="btn btn-sm btn-ghost" data-action="quit-oral">← End</button><div class="study-progress"><div class="progress"><span style="width:${pct}%"></span></div></div><span class="badge">${oral.index + 1} / ${oral.questions.length}</span></div>
     <div class="oral-card">
-      <div class="oral-meta"><span class="badge accent">${esc(q.lecture)} · ${esc(lec ? (lec.short || lec.title) : '')}</span>${q.topic ? `<span class="badge">${esc(q.topic)}</span>` : ''}${q.projectLink ? '<span class="badge gold">Project</span>' : ''}${q.difficulty ? `<span class="badge ${q.difficulty === 3 ? 'bad' : q.difficulty === 2 ? 'warn' : 'good'}">${'●'.repeat(q.difficulty)}</span>` : ''}<span class="spacer"></span><span class="timer" id="oralTimer">${fmtTime(oral.elapsed || 0)}</span></div>
+      <div class="oral-meta"><span class="badge accent">${esc(q.lecture)} · ${esc(lec ? (lec.short || lec.title) : '')}</span>${q.topic ? `<span class="badge">${esc(q.topic)}</span>` : ''}${q.projectLink ? '<span class="badge gold">Project</span>' : ''}${q.difficulty ? `<span class="badge ${q.difficulty === 3 ? 'bad' : q.difficulty === 2 ? 'warn' : 'good'}">${'●'.repeat(q.difficulty)}</span>` : ''}${sourceTag(q)}<span class="spacer"></span><span class="timer" id="oralTimer">${fmtTime(oral.elapsed || 0)}</span></div>
       <div class="oral-q">${q.question}</div>
       ${body}
     </div>
@@ -1722,7 +1814,7 @@ function refMainHtml() {
     ${(l.sections || []).map(s => `<section class="panel">
       <h2>${esc(s.title)}</h2>
       ${(s.concepts || []).map(c => `<div class="concept">
-        <div class="c-term">${esc(c.term)} ${c.source && store.settings.showSource ? `<span class="badge">${esc(c.source)}</span>` : ''}</div>
+        <div class="c-term">${esc(c.term)} ${sourceTag({ ...c, lecture: l.id })}</div>
         <div class="c-def">${md(c.definition)}</div>
         ${c.formula ? `<div class="formula">${c.formula}</div>` : ''}
         ${c.why ? `<div class="c-why"><strong>Why it matters:</strong> ${md(c.why)}</div>` : ''}
@@ -2301,11 +2393,19 @@ function viewSettings() {
       </section>
       <section class="panel">
         <h2>Appearance</h2>
-        <div class="field"><label for="setTheme">Theme</label><select id="setTheme">${(window.SCORING ? SCORING.THEMES : [{ id: 'dark', name: 'Midnight', level: 1 }, { id: 'light', name: 'Paper', level: 1 }]).map(t => {
-          const level = window.Gamify ? Gamify.level() : 1;
-          const locked = level < t.level;
-          return `<option value="${esc(t.id)}" ${s.theme === t.id ? 'selected' : ''} ${locked ? 'disabled' : ''}>${esc(t.name)}${locked ? ' — ' + esc(t.unlockHint) : ''}</option>`;
-        }).join('')}</select><span class="hint">Themes unlock as you level up in the Arena.</span></div>
+        <div class="field"><label>Theme</label>
+          <input id="setTheme" type="hidden" value="${esc(s.theme)}">
+          <div class="cosmetic-grid theme-grid">${(window.SCORING ? SCORING.THEMES : [{ id: 'dark', name: 'Midnight', level: 1, unlockHint: 'Default' }, { id: 'light', name: 'Paper', level: 1, unlockHint: 'Default' }]).map(t => {
+            const level = window.Gamify ? Gamify.level() : 1;
+            const locked = window.SCORING ? !SCORING.themeUnlocked(level, t.id) : level < t.level;
+            return `<button type="button" class="cosmetic-option theme-option ${s.theme === t.id ? 'selected' : ''} ${locked ? 'locked' : ''}" data-action="pick-theme" data-theme="${esc(t.id)}" ${locked ? 'disabled aria-disabled="true"' : ''}>
+              <span class="theme-swatch" data-theme="${esc(t.id)}" aria-hidden="true"><i style="background:var(--bg)"></i><i style="background:var(--panel)"></i><i style="background:var(--accent)"></i><i style="background:var(--text)"></i></span>
+              <span class="co-name">${esc(t.name)}</span>
+              <span class="co-hint">${locked ? '🔒 ' + esc(t.unlockHint) : (s.theme === t.id ? 'Applied' : 'Tap to apply')}</span>
+            </button>`;
+          }).join('')}</div>
+          <span class="hint">All themes are shown. Locked themes stay visible and unlock as you level up in the Arena.</span>
+        </div>
         <div class="field"><label>Source tags</label><label class="row" style="gap:.5rem;font-weight:600"><input type="checkbox" id="setSource" ${s.showSource ? 'checked' : ''}> Show source references on cards</label></div>
         <button class="btn btn-primary" data-action="save-settings">Save settings</button>
       </section>
@@ -2409,8 +2509,9 @@ function applyTheme() {
   let id = store.settings.theme || 'dark';
   const themes = window.SCORING ? SCORING.THEMES : null;
   if (themes) {
+    const known = themes.some(t => t.id === id);
     const t = SCORING.themeById(id);
-    if (!t || level < t.level) id = 'dark';
+    if (!known || !t || level < t.level) id = 'dark';
   } else if (id !== 'light') {
     id = 'dark';
   }
@@ -2432,6 +2533,8 @@ document.addEventListener('click', (e) => {
 
   switch (a) {
     case 'nav': navigate(el.dataset.route); break;
+    case 'toggle-slide': toggleSlide(el); break;
+    case 'close-slide': closeSlideViewer(); break;
     case 'ref-lecture':
       refLecture = lec; refQuery = ''; navigate('reference'); break;
     case 'study-filter': studySetup.lectures = toggleIn(studySetup.lectures, lec); render(); break;
@@ -2529,6 +2632,20 @@ document.addEventListener('click', (e) => {
       render();
       break;
     }
+    case 'pick-theme': {
+      const id = el.dataset.theme || '';
+      const meta = window.SCORING ? SCORING.themeById(id) : null;
+      const level = appLevel();
+      const unlocked = !meta || (window.SCORING ? SCORING.themeUnlocked(level, id) : level >= meta.level);
+      if (!unlocked) {
+        toast('That theme is still locked — ' + (meta.unlockHint || 'keep studying.'));
+        break;
+      }
+      store.settings.theme = id;
+      save(); applyTheme(); render();
+      toast((meta ? meta.name : 'Theme') + ' applied.');
+      break;
+    }
     case 'save-settings': {
       const date = $('#examDate') ? $('#examDate').value : '';
       const n = parseInt($('#setNew') ? $('#setNew').value : store.settings.newPerDay, 10);
@@ -2539,7 +2656,7 @@ document.addEventListener('click', (e) => {
       store.settings.newPerDay = Number.isFinite(n) ? n : store.settings.newPerDay;
       store.settings.reviewPerDay = Number.isFinite(r) ? r : store.settings.reviewPerDay;
       const themeMeta = window.SCORING ? SCORING.themeById(theme) : null;
-      if (!themeMeta || appLevel() < themeMeta.level) {
+      if (!themeMeta || (window.SCORING ? !SCORING.themeUnlocked(appLevel(), theme) : appLevel() < themeMeta.level)) {
         if (themeMeta) toast('That theme is still locked.');
         store.settings.theme = 'dark';
       } else {
@@ -2589,7 +2706,15 @@ document.addEventListener('input', (e) => {
   }
 });
 
+document.addEventListener('click', (e) => {
+  if (slideViewer && e.target === slideViewer) closeSlideViewer();
+});
+
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && slideViewer) {
+    closeSlideViewer();
+    return;
+  }
   if (currentRoute === 'quiz' && quiz) {
     const typing = e.target && e.target.matches && e.target.matches('input,textarea,select');
     if (typing) {

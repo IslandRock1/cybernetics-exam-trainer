@@ -371,6 +371,8 @@ function createApp(options = {}) {
       return player;
     }
     const level = S.levelFromXp(db.totalXp(player.id));
+    const totals = db.totals(player.id);
+    const accuracy = S.accuracyPct(totals.quiz_correct, totals.quiz_total, S.MIN_QUIZ_ANSWERS);
     const fields = { lastSeen: now };
 
     const badges = new Set(parseBadges(player));
@@ -389,14 +391,14 @@ function createApp(options = {}) {
       }
     }
 
-    if (typeof profile.avatar === 'string' && S.avatarUnlocked(level, profile.avatar)) {
+    if (typeof profile.avatar === 'string' && S.avatarUnlocked(level, profile.avatar, accuracy)) {
       fields.avatar = profile.avatar;
     }
 
-    if (typeof profile.banner === 'string' && S.bannerUnlocked(level, profile.banner)) {
+    if (typeof profile.banner === 'string' && S.bannerUnlocked(level, profile.banner, accuracy)) {
       fields.banner = profile.banner;
     }
-    if (typeof profile.frame === 'string' && S.frameUnlocked(level, profile.frame)) {
+    if (typeof profile.frame === 'string' && S.frameUnlocked(level, profile.frame, accuracy)) {
       fields.frame = profile.frame;
     }
     if (Array.isArray(profile.showcase)) {
@@ -549,6 +551,8 @@ function createApp(options = {}) {
       const body = await readJson(req, 32 * 1024);
       const now = Date.now();
       const level = S.levelFromXp(db.totalXp(player.id));
+      const totals = db.totals(player.id);
+      const accuracy = S.accuracyPct(totals.quiz_correct, totals.quiz_total, S.MIN_QUIZ_ANSWERS);
       const fields = { lastSeen: now };
 
       if (body.name !== undefined) {
@@ -574,19 +578,19 @@ function createApp(options = {}) {
 
       if (body.avatar !== undefined) {
         if (!S.AVATARS.some(a => a.id === body.avatar)) return sendJson(res, 400, { error: 'Unknown avatar.' });
-        if (!S.avatarUnlocked(level, body.avatar)) return sendJson(res, 400, { error: 'That avatar is still locked.' });
+        if (!S.avatarUnlocked(level, body.avatar, accuracy)) return sendJson(res, 400, { error: 'That avatar is still locked.' });
         fields.avatar = body.avatar;
       }
 
       if (body.banner !== undefined) {
         if (!S.BANNERS.some(b => b.id === body.banner)) return sendJson(res, 400, { error: 'Unknown banner.' });
-        if (!S.bannerUnlocked(level, body.banner)) return sendJson(res, 400, { error: 'That banner is still locked.' });
+        if (!S.bannerUnlocked(level, body.banner, accuracy)) return sendJson(res, 400, { error: 'That banner is still locked.' });
         fields.banner = body.banner;
       }
 
       if (body.frame !== undefined) {
         if (!S.FRAMES.some(f => f.id === body.frame)) return sendJson(res, 400, { error: 'Unknown frame.' });
-        if (!S.frameUnlocked(level, body.frame)) return sendJson(res, 400, { error: 'That frame is still locked.' });
+        if (!S.frameUnlocked(level, body.frame, accuracy)) return sendJson(res, 400, { error: 'That frame is still locked.' });
         fields.frame = body.frame;
       }
 
