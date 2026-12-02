@@ -458,6 +458,7 @@
 .cosmetic-option.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel-2)); }
 .cosmetic-option.locked { opacity: .48; cursor: not-allowed; }
 .cosmetic-option .co-name { font-weight: 800; font-size: .82rem; }
+.cosmetic-option .co-level { font-size: .66rem; font-weight: 800; letter-spacing: .04em; color: var(--accent); }
 .cosmetic-option .co-hint { color: var(--muted); font-size: .68rem; }
 .theme-swatch {
   height: 34px;

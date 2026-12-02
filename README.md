@@ -43,12 +43,14 @@ small server in `server/`.
   profile banners, avatar frames and a three-badge showcase. All cosmetics are
   visible in the gallery, including the locked ones and their unlock requirements.
   Pink Glow is a pink image banner with white text; Bullseye and Sharpshooter
-  unlock from quiz accuracy (90% over at least 20 answers). Cosmetics are chosen
-  in the Arena and sync to the leaderboard profile.
+  unlock from quiz accuracy (90% across your last 100 answers, with at least 20
+  answers needed). Cosmetics are chosen in the Arena and sync to the leaderboard
+  profile.
 - **Badge showcase** — pick up to three earned badges. They appear on your profile
   and next to your name on the podium and leaderboard.
 - **Leaderboard** boards for all-time XP, this week, per lecture, accuracy and
-  streak, with a top-three podium.
+  streak, with a top-three podium. Accuracy is a moving window over the last
+  100 quiz answers.
 - **Offline queue** — XP earned while the server is down is stored locally and
   synced when it returns.
 - **Nickname + recovery code** — no passwords. The recovery code restores the

@@ -7,6 +7,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const S = require('../trainer/scoring.js');
+
+const ACCURACY_WINDOW = S.ACCURACY_WINDOW;
 
 class ArenaDB {
   constructor(dbPath) {
@@ -60,6 +63,7 @@ class ArenaDB {
       );
 
       CREATE INDEX IF NOT EXISTS idx_events_player_ts ON events(player_id, ts);
+      CREATE INDEX IF NOT EXISTS idx_events_player_type_ts ON events(player_id, type, ts);
       CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
       CREATE INDEX IF NOT EXISTS idx_events_lecture_ts ON events(lecture, ts);
     `);
@@ -196,37 +200,83 @@ class ArenaDB {
     const params = [playerId];
     if (since) { conds.push('ts >= ?'); params.push(since); }
     if (lecture) { conds.push('lecture = ?'); params.push(lecture); }
-    return this.stmt(`
+    const base = this.stmt(`
       SELECT
         COALESCE(SUM(xp), 0) AS xp,
-        COALESCE(SUM(CASE WHEN type = 'quiz_answer' THEN correct ELSE 0 END), 0) AS quiz_correct,
-        COALESCE(SUM(CASE WHEN type = 'quiz_answer' THEN total ELSE 0 END), 0) AS quiz_total,
         COUNT(*) AS event_count
       FROM events
       WHERE ${conds.join(' AND ')}
     `).get(...params);
+
+    const quizConds = ['player_id = ?', "type = 'quiz_answer'"];
+    const quizParams = [playerId];
+    if (since) { quizConds.push('ts >= ?'); quizParams.push(since); }
+    if (lecture) { quizConds.push('lecture = ?'); quizParams.push(lecture); }
+    const quiz = this.stmt(`
+      SELECT
+        COALESCE(SUM(correct), 0) AS quiz_correct,
+        COUNT(*) AS quiz_total
+      FROM (
+        SELECT correct
+        FROM events
+        WHERE ${quizConds.join(' AND ')}
+        ORDER BY ts DESC, id DESC
+        LIMIT ?
+      )
+    `).get(...quizParams, ACCURACY_WINDOW);
+
+    return {
+      xp: base.xp,
+      event_count: base.event_count,
+      quiz_correct: quiz.quiz_correct,
+      quiz_total: quiz.quiz_total,
+    };
   }
 
   leaderboardRows({ since, lecture } = {}) {
     const conds = [];
-    const params = [];
-    if (since) { conds.push('e.ts >= ?'); params.push(since); }
-    if (lecture) { conds.push('e.lecture = ?'); params.push(lecture); }
+    const mainParams = [];
+    if (since) { conds.push('e.ts >= ?'); mainParams.push(since); }
+    if (lecture) { conds.push('e.lecture = ?'); mainParams.push(lecture); }
     const join = conds.length ? ' AND ' + conds.join(' AND ') : '';
+
+    const quizConds = ["q.type = 'quiz_answer'"];
+    const quizParams = [];
+    if (since) { quizConds.push('q.ts >= ?'); quizParams.push(since); }
+    if (lecture) { quizConds.push('q.lecture = ?'); quizParams.push(lecture); }
+
     return this.stmt(`
+      WITH ranked_quiz AS (
+        SELECT
+          q.player_id,
+          q.correct,
+          ROW_NUMBER() OVER (PARTITION BY q.player_id ORDER BY q.ts DESC, q.id DESC) AS rn
+        FROM events q
+        WHERE ${quizConds.join(' AND ')}
+      ),
+      recent_quiz AS (
+        SELECT
+          player_id,
+          COALESCE(SUM(correct), 0) AS quiz_correct,
+          COUNT(*) AS quiz_total
+        FROM ranked_quiz
+        WHERE rn <= ?
+        GROUP BY player_id
+      )
       SELECT
         p.id, p.name, p.title, p.avatar, p.hidden,
         p.banner, p.frame, p.showcase_json,
         p.streak_current, p.streak_best, p.badges_json, p.created_at, p.last_seen,
         COALESCE(SUM(e.xp), 0) AS xp,
-        COALESCE(SUM(CASE WHEN e.type = 'quiz_answer' THEN e.correct ELSE 0 END), 0) AS quiz_correct,
-        COALESCE(SUM(CASE WHEN e.type = 'quiz_answer' THEN e.total ELSE 0 END), 0) AS quiz_total,
+        COALESCE(r.quiz_correct, 0) AS quiz_correct,
+        COALESCE(r.quiz_total, 0) AS quiz_total,
         COUNT(e.id) AS event_count
       FROM players p
       LEFT JOIN events e ON e.player_id = p.id${join}
+      LEFT JOIN recent_quiz r ON r.player_id = p.id
       WHERE p.hidden = 0
       GROUP BY p.id
-    `).all(...params);
+    `).all(...quizParams, ACCURACY_WINDOW, ...mainParams);
   }
 }
 

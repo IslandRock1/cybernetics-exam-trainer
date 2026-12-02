@@ -52,12 +52,12 @@
   ]);
 
   const AVATARS = Object.freeze([
-    { id: 'teal', name: 'Teal', level: 1 },
-    { id: 'blue', name: 'Blue', level: 5 },
-    { id: 'violet', name: 'Violet', level: 10 },
-    { id: 'gold', name: 'Gold', level: 20 },
-    { id: 'rose', name: 'Rose', level: 30 },
-    { id: 'green', name: 'Green', level: 40 },
+    { id: 'teal', name: 'Teal', level: 1, unlockHint: 'Level 1' },
+    { id: 'blue', name: 'Blue', level: 5, unlockHint: 'Level 5' },
+    { id: 'violet', name: 'Violet', level: 10, unlockHint: 'Level 10' },
+    { id: 'gold', name: 'Gold', level: 20, unlockHint: 'Level 20' },
+    { id: 'rose', name: 'Rose', level: 30, unlockHint: 'Level 30' },
+    { id: 'green', name: 'Green', level: 40, unlockHint: 'Level 40' },
   ]);
 
   /* App-wide colour themes. The CSS lives in trainer/styles.css. */
@@ -265,6 +265,7 @@
   ]);
 
   const MIN_QUIZ_ANSWERS = 20;
+  const ACCURACY_WINDOW = 100;
   const SANITY_MAX_EVENT_XP = 1000000;
 
   function formatXp(n) {
@@ -283,6 +284,7 @@
     QUEST_POOL,
     EVENT_TYPES,
     MIN_QUIZ_ANSWERS,
+    ACCURACY_WINDOW,
     SANITY_MAX_EVENT_XP,
     xpForLevel,
     levelFromXp,

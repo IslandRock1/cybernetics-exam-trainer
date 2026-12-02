@@ -174,6 +174,7 @@ function defaultStore() {
       correct: 0,
       byDay: {},
       quizzes: [],
+      quizRecent: [],
       orals: [],
       defenses: [],
       streak: { current: 0, best: 0, last: '' },
@@ -195,6 +196,7 @@ function loadStore() {
       stats: {
         ...d.stats, ...(s.stats || {}),
         quizzes: Array.isArray((s.stats || {}).quizzes) ? s.stats.quizzes : [],
+        quizRecent: Array.isArray((s.stats || {}).quizRecent) ? s.stats.quizRecent : [],
         orals: Array.isArray((s.stats || {}).orals) ? s.stats.orals : [],
         defenses: Array.isArray((s.stats || {}).defenses) ? s.stats.defenses : [],
         streak: { ...d.stats.streak, ...((s.stats || {}).streak || {}) },

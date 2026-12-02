@@ -163,10 +163,26 @@
     let total = 0;
     try {
       const st = getStore();
-      const quizzes = st && st.stats && Array.isArray(st.stats.quizzes) ? st.stats.quizzes : [];
+      const stats = st && st.stats ? st.stats : {};
+      const recent = Array.isArray(stats.quizRecent) ? stats.quizRecent.slice(-S.ACCURACY_WINDOW) : null;
+      if (recent && recent.length >= S.MIN_QUIZ_ANSWERS) {
+        total = recent.length;
+        correct = recent.reduce((sum, value) => sum + (value ? 1 : 0), 0);
+        return S.accuracyPct(correct, total, S.MIN_QUIZ_ANSWERS);
+      }
+
+      /* Older saves have no per-answer window; approximate from the most
+         recent quiz sessions, taking at most the last ACCURACY_WINDOW answers. */
+      const quizzes = Array.isArray(stats.quizzes) ? stats.quizzes : [];
       for (const q of quizzes) {
-        correct += Number(q.correct) || 0;
-        total += Number(q.total) || 0;
+        const qTotal = Math.max(0, Math.floor(Number(q.total) || 0));
+        if (!qTotal) continue;
+        const take = Math.min(qTotal, S.ACCURACY_WINDOW - total);
+        if (take <= 0) break;
+        const qCorrect = Math.max(0, Math.min(qTotal, Number(q.correct) || 0));
+        correct += take * (qCorrect / qTotal);
+        total += take;
+        if (total >= S.ACCURACY_WINDOW) break;
       }
     } catch (e) {
       return null;
@@ -1018,9 +1034,16 @@
   function cosmeticSelectOptions(items, selected, kind) {
     return items.map(item => {
       const ok = unlocked(kind, item);
+      const levelLabel = kind === 'avatar' ? ' · Level ' + item.level : '';
+      const lockLabel = ok ? '' : (kind === 'avatar' ? ' — locked' : ' — 🔒 ' + esc(item.unlockHint || 'Locked'));
       return '<option value="' + esc(item.id) + '"' + (item.id === selected ? ' selected' : '') + (ok ? '' : ' disabled') + '>' +
-        esc(item.name) + (ok ? '' : ' — 🔒 ' + esc(item.unlockHint || 'Locked')) + '</option>';
+        esc(item.name) + levelLabel + lockLabel + '</option>';
     }).join('');
+  }
+
+  function cosmeticRequirement(item) {
+    if (item.accuracy != null) return 'Accuracy ' + item.accuracy + '%';
+    return 'Level ' + (item.level || 1);
   }
 
   function cosmeticPreview(kind, item) {
@@ -1042,6 +1065,7 @@
           (ok ? '' : ' disabled aria-disabled="true"') + '>' +
           cosmeticPreview(kind, item) +
           '<span class="co-name">' + esc(item.name) + '</span>' +
+          (kind === 'avatar' ? '<span class="co-level">' + esc(cosmeticRequirement(item)) + '</span>' : '') +
           '<span class="co-hint">' + (ok ? (isSelected ? 'Equipped' : 'Tap to equip') : '🔒 ' + esc(item.unlockHint || 'Locked')) + '</span>' +
           '</button>';
       }).join('') +
@@ -1051,11 +1075,11 @@
   function cosmeticsPanelHtml() {
     const acc = cosmeticAccuracy();
     const accText = acc == null ? 'not enough quiz answers yet' : acc + '%';
-    return '<div class="panel-head"><div><h2>Cosmetics</h2><div class="panel-sub">Every cosmetic is shown. Locked items stay locked until you meet their requirement.</div></div><span class="badge">Quiz accuracy ' + esc(accText) + '</span></div>' +
+    return '<div class="panel-head"><div><h2>Cosmetics</h2><div class="panel-sub">Every cosmetic is shown. Locked items stay locked until you meet their requirement.</div></div><span class="badge">Quiz accuracy ' + esc(accText) + ' · last ' + S.ACCURACY_WINDOW + '</span></div>' +
       cosmeticGallery('avatar', 'Avatars', S.AVATARS, state.avatar) +
       cosmeticGallery('banner', 'Profile banners', S.BANNERS, state.banner) +
       cosmeticGallery('frame', 'Avatar frames', S.FRAMES, state.frame) +
-      '<p class="hint">Accuracy cosmetics unlock at 90% over at least ' + S.MIN_QUIZ_ANSWERS + ' quiz answers. Themes are in Settings → Appearance.</p>';
+      '<p class="hint">Accuracy cosmetics unlock at 90% across your last ' + S.ACCURACY_WINDOW + ' quiz answers (at least ' + S.MIN_QUIZ_ANSWERS + ' needed). Themes are in Settings → Appearance.</p>';
   }
 
   function useCosmetic(kind, id) {
@@ -1181,7 +1205,7 @@
     const meta = data ? data.meta : null;
     const you = data ? data.you : null;
 
-    let h = '<div class="panel-head"><div><h2>Leaderboard</h2><div class="panel-sub">All-time, weekly and per-lecture XP. Accuracy needs ' + S.MIN_QUIZ_ANSWERS + '+ quiz answers.</div></div>' +
+    let h = '<div class="panel-head"><div><h2>Leaderboard</h2><div class="panel-sub">All-time, weekly and per-lecture XP. Accuracy uses your last ' + S.ACCURACY_WINDOW + ' quiz answers (at least ' + S.MIN_QUIZ_ANSWERS + ' needed).</div></div>' +
       '<button class="btn btn-sm" data-action="gamify-refresh">Refresh</button></div>' +
       '<div class="lb-toolbar"><span class="tiny muted">Window</span>' +
       '<button class="chip ' + (currentLb.win === 'all' ? 'active' : '') + '" data-action="gamify-lb" data-window="all">All-time</button>' +
@@ -1654,6 +1678,13 @@
       total: 1,
       meta: { questionId: q.id },
     });
+    const st = getStore();
+    if (!st.stats) st.stats = {};
+    if (!Array.isArray(st.stats.quizRecent)) st.stats.quizRecent = [];
+    st.stats.quizRecent.push(correct ? 1 : 0);
+    if (st.stats.quizRecent.length > S.ACCURACY_WINDOW) {
+      st.stats.quizRecent.splice(0, st.stats.quizRecent.length - S.ACCURACY_WINDOW);
+    }
     bump('quizTotal', 1);
     if (correct) bump('quizCorrect', 1);
     save();

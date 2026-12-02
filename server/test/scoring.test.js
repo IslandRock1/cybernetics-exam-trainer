@@ -30,6 +30,7 @@ test('XP helpers follow the published table', () => {
   assert.equal(S.accuracyPct(9, 10, 20), null);
   assert.equal(S.accuracyPct(10, 20, 20), 50);
   assert.equal(S.accuracyPct(0, 0, 0), null);
+  assert.equal(S.ACCURACY_WINDOW, 100);
 });
 
 test('daily quests are stable, unique and tiered', () => {

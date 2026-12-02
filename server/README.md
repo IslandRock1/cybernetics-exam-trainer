@@ -156,8 +156,8 @@ caps or verification, the event log already supports adding it.
 - **This week** — events with a timestamp in the current Monday–Sunday week
   (server timezone). Offline events use the time they were earned.
 - **Per lecture** — filters XP to events tagged `L1`…`L8`.
-- **Accuracy** — quiz accuracy only, with a minimum of **20 answered quiz
-  questions** to qualify.
+- **Accuracy** — quiz accuracy over a moving window of the **last 100 answered
+  quiz questions**, with a minimum of **20 answers** in that window to qualify.
 - **Streak** — current streak, then best streak, then XP.
 - Hiding a player removes them from all boards but keeps their XP.
 

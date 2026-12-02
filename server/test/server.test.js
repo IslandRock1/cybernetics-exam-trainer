@@ -237,6 +237,33 @@ test('accuracy board requires the minimum number of quiz answers', async t => {
   assert.equal(r.data.you.rank, null);
 });
 
+test('accuracy uses only the last 100 quiz answers', async t => {
+  const s = await startServer();
+  t.after(() => s.cleanup());
+  const p = await register(s.base, 'Rolling');
+
+  const events = [];
+  for (let i = 0; i < 120; i++) {
+    events.push({
+      id: 'rolling-' + String(i).padStart(4, '0'),
+      type: 'quiz_answer',
+      xp: 10,
+      lecture: 'L1',
+      correct: i < 20 ? 0 : 1,
+      total: 1,
+    });
+  }
+  let r = await request(s.base, 'POST', '/api/events', { events }, auth(p.token));
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+
+  r = await request(s.base, 'GET', '/api/leaderboard?board=accuracy');
+  assert.equal(r.status, 200);
+  assert.equal(r.data.rows[0].name, 'Rolling');
+  assert.equal(r.data.rows[0].accuracy.total, S.ACCURACY_WINDOW);
+  assert.equal(r.data.rows[0].accuracy.correct, S.ACCURACY_WINDOW);
+  assert.equal(r.data.rows[0].accuracy.pct, 100);
+});
+
 test('streak board, titles and locked cosmetics', async t => {
   const s = await startServer();
   t.after(() => s.cleanup());
