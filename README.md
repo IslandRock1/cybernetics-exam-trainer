@@ -37,7 +37,7 @@ small server in `server/`.
 - **XP** from reviews, quiz answers, orals, daily quests and session bonuses.
 - **Levels** with a smooth curve and cybernetics-themed titles (Loop Closer,
   Kalman Keeper, Cybernetics Oracle, …).
-- **Badges** for study, quiz, oral, mastery and streak milestones.
+- **Badges** for study, quiz, oral, defense, mastery, accuracy, streak and level milestones.
 - **Daily quests** that rotate each day.
 - **Cosmetics** — unlockable app themes (Nebula, Deep Forest, Ember, Solar),
   profile banners, avatar frames and a three-badge showcase. All cosmetics are

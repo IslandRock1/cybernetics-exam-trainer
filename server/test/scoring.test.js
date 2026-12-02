@@ -56,12 +56,17 @@ test('badges, titles and avatars are unique and ordered', () => {
   assert.equal(new Set(S.THEMES.map(t => t.id)).size, S.THEMES.length);
   assert.equal(new Set(S.BANNERS.map(b => b.id)).size, S.BANNERS.length);
   assert.equal(new Set(S.FRAMES.map(f => f.id)).size, S.FRAMES.length);
+  for (const id of ['review_500', 'streak_50', 'quiz_veteran', 'perfect_25', 'accuracy_90', 'module_expert', 'oral_marathon', 'defense_ready', 'level_10', 'level_25']) {
+    assert.ok(S.BADGE_BY_ID[id], 'missing badge ' + id);
+  }
   assert.equal(S.titleForLevel(1).name, 'Initiate');
   assert.equal(S.titleForLevel(3).name, 'Loop Closer');
   assert.equal(S.titleForLevel(99).name, 'Cybernetics Oracle');
   assert.ok(S.avatarUnlocked(1, 'teal'));
   assert.equal(S.avatarUnlocked(1, 'gold'), false);
-  assert.ok(S.avatarUnlocked(20, 'gold'));
+  assert.equal(S.avatarUnlocked(20, 'rose'), true);
+  assert.equal(S.avatarUnlocked(20, 'gold'), false);
+  assert.ok(S.avatarUnlocked(30, 'gold'));
   assert.ok(S.themeUnlocked(1, 'dark'));
   assert.equal(S.themeUnlocked(1, 'nebula'), false);
   assert.ok(S.themeUnlocked(5, 'nebula'));

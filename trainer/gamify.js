@@ -255,6 +255,7 @@
       lastKnownLevel = lv;
       showLevelUp(lv);
       refreshTopbar();
+      checkLevelBadges();
     }
   }
 
@@ -304,25 +305,56 @@
     return (api.DB.cards || []).filter(c => (api.srsOf(c.id) || {}).reps >= 3).length;
   }
 
-  function checkStreakBadges() {
+  function checkStreakBadges(opts) {
     const best = Math.max(Number(state.streaks.current) || 0, Number(state.streaks.best) || 0);
-    if (best >= 3) awardBadge('streak_3');
-    if (best >= 7) awardBadge('streak_7');
-    if (best >= 14) awardBadge('streak_14');
-    if (best >= 30) awardBadge('streak_30');
+    if (best >= 3) awardBadge('streak_3', opts);
+    if (best >= 7) awardBadge('streak_7', opts);
+    if (best >= 14) awardBadge('streak_14', opts);
+    if (best >= 30) awardBadge('streak_30', opts);
+    if (best >= 50) awardBadge('streak_50', opts);
   }
 
-  function checkMasteryBadges() {
+  function checkMasteryBadges(opts) {
     let count = 0;
     let anyMaster = false;
+    let anyExpert = false;
     for (const l of api.DB.lectures) {
       const m = api.lectureMastery(l.id);
       if (m >= 0.7) count++;
       if (m >= 0.8) anyMaster = true;
+      if (m >= 0.9) anyExpert = true;
     }
-    if (anyMaster) awardBadge('module_master');
-    if (count >= 4) awardBadge('halfway_there');
-    if (count >= api.DB.lectures.length && api.DB.lectures.length) awardBadge('full_circle');
+    if (anyMaster) awardBadge('module_master', opts);
+    if (anyExpert) awardBadge('module_expert', opts);
+    if (count >= 4) awardBadge('halfway_there', opts);
+    if (count >= api.DB.lectures.length && api.DB.lectures.length) awardBadge('full_circle', opts);
+  }
+
+  function checkLevelBadges(opts) {
+    const lv = level();
+    if (lv >= 10) awardBadge('level_10', opts);
+    if (lv >= 25) awardBadge('level_25', opts);
+  }
+
+  function checkAccuracyBadge(opts) {
+    const acc = localQuizAccuracy();
+    if (acc != null && acc >= 90) awardBadge('accuracy_90', opts);
+  }
+
+  function checkMilestoneBadges(opts) {
+    const st = getStore();
+    const stats = st && st.stats ? st.stats : {};
+    const quizzes = Array.isArray(stats.quizzes) ? stats.quizzes : [];
+    const orals = Array.isArray(stats.orals) ? stats.orals : [];
+    const defenses = Array.isArray(stats.defenses) ? stats.defenses : [];
+    if ((stats.reviews || 0) >= 500) awardBadge('review_500', opts);
+    if (quizzes.length >= 50) awardBadge('quiz_veteran', opts);
+    const perfect = quizzes.filter(q => Number(q.total) >= 10 && Number(q.pct) === 100).length;
+    if (perfect >= 25) awardBadge('perfect_25', opts);
+    if (orals.length >= 10) awardBadge('oral_marathon', opts);
+    if (defenses.length >= 1) awardBadge('defense_ready', opts);
+    checkAccuracyBadge(opts);
+    checkLevelBadges(opts);
   }
 
   function importLegacy() {
@@ -1659,6 +1691,7 @@
     const st = getStore();
     if ((st.stats.reviews || 0) >= 1) awardBadge('first_steps');
     if ((st.stats.reviews || 0) >= 100) awardBadge('century');
+    if ((st.stats.reviews || 0) >= 500) awardBadge('review_500');
     const srs = api.srsOf(card.id);
     if (srs && Number(srs.lapses) > 0 && Number(srs.reps) >= 3) awardBadge('comeback');
     if ((st.stats.reviews || 0) % 10 === 0 && matureCount() >= 100) awardBadge('deep_freeze');
@@ -1687,6 +1720,7 @@
     }
     bump('quizTotal', 1);
     if (correct) bump('quizCorrect', 1);
+    checkAccuracyBadge();
     save();
   }
 
@@ -1704,6 +1738,7 @@
     if (total >= 10 && pct >= 80) bump('quiz80', 1);
     const st = getStore();
     if (Array.isArray(st.stats.quizzes) && st.stats.quizzes.length >= 10) awardBadge('quiz_rookie');
+    checkMilestoneBadges();
     save();
   }
 
@@ -1731,6 +1766,7 @@
       enqueue({ type: 'session_bonus', xp: S.XP.oralStrongBonus, meta: { kind: 'oral_strong', avg } });
       awardBadge('oral_ace');
     }
+    checkMilestoneBadges();
     save();
   }
 
@@ -1766,8 +1802,17 @@
     state = st.gamify;
     if (!state.meta.created) state.meta.created = now();
     if (!state.meta.migratedLegacy && options.importLegacy !== false) importLegacy();
+    const streakStats = (getStore().stats || {}).streak || {};
+    state.streaks = {
+      current: Math.max(Number(state.streaks.current) || 0, Number(streakStats.current) || 0),
+      best: Math.max(Number(state.streaks.best) || 0, Number(streakStats.best) || 0),
+    };
     ensureToday();
     normalizeCosmetics();
+    const backfillOpts = { silent: true, noRefresh: true };
+    checkStreakBadges(backfillOpts);
+    checkMasteryBadges(backfillOpts);
+    checkMilestoneBadges(backfillOpts);
     save();
     lastKnownLevel = level();
     refreshTopbar();

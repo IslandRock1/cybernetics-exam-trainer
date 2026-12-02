@@ -12095,8 +12095,8 @@ window.QUIZ.push(
     { id: 'teal', name: 'Teal', level: 1, unlockHint: 'Level 1' },
     { id: 'blue', name: 'Blue', level: 5, unlockHint: 'Level 5' },
     { id: 'violet', name: 'Violet', level: 10, unlockHint: 'Level 10' },
-    { id: 'gold', name: 'Gold', level: 20, unlockHint: 'Level 20' },
-    { id: 'rose', name: 'Rose', level: 30, unlockHint: 'Level 30' },
+    { id: 'rose', name: 'Rose', level: 20, unlockHint: 'Level 20' },
+    { id: 'gold', name: 'Gold', level: 30, unlockHint: 'Level 30' },
     { id: 'green', name: 'Green', level: 40, unlockHint: 'Level 40' },
   ]);
 
@@ -12278,19 +12278,29 @@ window.QUIZ.push(
   const BADGES = Object.freeze([
     { id: 'first_steps', name: 'First Steps', icon: '🃏', desc: 'Review your first card.', category: 'Study' },
     { id: 'century', name: 'Century', icon: '💯', desc: 'Review 100 cards.', category: 'Study' },
+    { id: 'review_500', name: 'Five Hundred', icon: '🗂️', desc: 'Review 500 cards.', category: 'Study' },
     { id: 'deep_freeze', name: 'Deep Freeze', icon: '🧊', desc: 'Get 100 cards to mature.', category: 'Study' },
     { id: 'marathon', name: 'Marathon', icon: '🏃', desc: 'Complete a 30-card study session.', category: 'Study' },
     { id: 'comeback', name: 'Comeback', icon: '🔄', desc: 'Relearn a lapsed card until it is mature again.', category: 'Study' },
     { id: 'quiz_rookie', name: 'Quiz Rookie', icon: '📝', desc: 'Finish 10 quizzes.', category: 'Quiz' },
+    { id: 'quiz_veteran', name: 'Quiz Veteran', icon: '🧩', desc: 'Finish 50 quizzes.', category: 'Quiz' },
     { id: 'perfect_ten', name: 'Perfect Ten', icon: '🎯', desc: 'Score 100% on a quiz of at least 10 questions.', category: 'Quiz' },
+    { id: 'perfect_25', name: 'Perfect Twenty-Five', icon: '🏹', desc: 'Score 100% on 25 quizzes of at least 10 questions.', category: 'Quiz' },
+    { id: 'accuracy_90', name: 'Calibrated', icon: '📐', desc: 'Reach 90% accuracy over your last 100 quiz answers (minimum 20 answers).', category: 'Accuracy' },
     { id: 'oral_ace', name: 'Oral Ace', icon: '🎤', desc: 'Average at least 2.5/3 in a mock oral.', category: 'Oral' },
+    { id: 'oral_marathon', name: 'Oral Marathon', icon: '🗣️', desc: 'Complete 10 mock orals.', category: 'Oral' },
+    { id: 'defense_ready', name: 'Defense Ready', icon: '🎓', desc: 'Complete a project defense.', category: 'Defense' },
     { id: 'module_master', name: 'Loop Master', icon: '🧠', desc: 'Reach 80% mastery in any lecture.', category: 'Mastery' },
+    { id: 'module_expert', name: 'Module Expert', icon: '🏆', desc: 'Reach 90% mastery in any lecture.', category: 'Mastery' },
     { id: 'halfway_there', name: 'Halfway There', icon: '🌗', desc: 'Reach 70% mastery in four lectures.', category: 'Mastery' },
     { id: 'full_circle', name: 'Full Circle', icon: '🌕', desc: 'Reach 70% mastery in all eight lectures.', category: 'Mastery' },
     { id: 'streak_3', name: 'Warming Up', icon: '🔥', desc: 'Keep a 3-day study streak.', category: 'Streak' },
     { id: 'streak_7', name: 'Week Warrior', icon: '🗓️', desc: 'Keep a 7-day study streak.', category: 'Streak' },
     { id: 'streak_14', name: 'Fortnight', icon: '⚡', desc: 'Keep a 14-day study streak.', category: 'Streak' },
     { id: 'streak_30', name: 'Iron Discipline', icon: '🛡️', desc: 'Keep a 30-day study streak.', category: 'Streak' },
+    { id: 'streak_50', name: 'Unbroken', icon: '🧱', desc: 'Keep a 50-day study streak.', category: 'Streak' },
+    { id: 'level_10', name: 'Double Digits', icon: '🔟', desc: 'Reach Arena level 10.', category: 'Arena' },
+    { id: 'level_25', name: 'High Voltage', icon: '🚀', desc: 'Reach Arena level 25.', category: 'Arena' },
     { id: 'arena_founder', name: 'Arena Founder', icon: '🏟️', desc: 'Join the leaderboard.', category: 'Arena' },
   ]);
 
@@ -12608,6 +12618,7 @@ window.QUIZ.push(
       lastKnownLevel = lv;
       showLevelUp(lv);
       refreshTopbar();
+      checkLevelBadges();
     }
   }
 
@@ -12657,25 +12668,56 @@ window.QUIZ.push(
     return (api.DB.cards || []).filter(c => (api.srsOf(c.id) || {}).reps >= 3).length;
   }
 
-  function checkStreakBadges() {
+  function checkStreakBadges(opts) {
     const best = Math.max(Number(state.streaks.current) || 0, Number(state.streaks.best) || 0);
-    if (best >= 3) awardBadge('streak_3');
-    if (best >= 7) awardBadge('streak_7');
-    if (best >= 14) awardBadge('streak_14');
-    if (best >= 30) awardBadge('streak_30');
+    if (best >= 3) awardBadge('streak_3', opts);
+    if (best >= 7) awardBadge('streak_7', opts);
+    if (best >= 14) awardBadge('streak_14', opts);
+    if (best >= 30) awardBadge('streak_30', opts);
+    if (best >= 50) awardBadge('streak_50', opts);
   }
 
-  function checkMasteryBadges() {
+  function checkMasteryBadges(opts) {
     let count = 0;
     let anyMaster = false;
+    let anyExpert = false;
     for (const l of api.DB.lectures) {
       const m = api.lectureMastery(l.id);
       if (m >= 0.7) count++;
       if (m >= 0.8) anyMaster = true;
+      if (m >= 0.9) anyExpert = true;
     }
-    if (anyMaster) awardBadge('module_master');
-    if (count >= 4) awardBadge('halfway_there');
-    if (count >= api.DB.lectures.length && api.DB.lectures.length) awardBadge('full_circle');
+    if (anyMaster) awardBadge('module_master', opts);
+    if (anyExpert) awardBadge('module_expert', opts);
+    if (count >= 4) awardBadge('halfway_there', opts);
+    if (count >= api.DB.lectures.length && api.DB.lectures.length) awardBadge('full_circle', opts);
+  }
+
+  function checkLevelBadges(opts) {
+    const lv = level();
+    if (lv >= 10) awardBadge('level_10', opts);
+    if (lv >= 25) awardBadge('level_25', opts);
+  }
+
+  function checkAccuracyBadge(opts) {
+    const acc = localQuizAccuracy();
+    if (acc != null && acc >= 90) awardBadge('accuracy_90', opts);
+  }
+
+  function checkMilestoneBadges(opts) {
+    const st = getStore();
+    const stats = st && st.stats ? st.stats : {};
+    const quizzes = Array.isArray(stats.quizzes) ? stats.quizzes : [];
+    const orals = Array.isArray(stats.orals) ? stats.orals : [];
+    const defenses = Array.isArray(stats.defenses) ? stats.defenses : [];
+    if ((stats.reviews || 0) >= 500) awardBadge('review_500', opts);
+    if (quizzes.length >= 50) awardBadge('quiz_veteran', opts);
+    const perfect = quizzes.filter(q => Number(q.total) >= 10 && Number(q.pct) === 100).length;
+    if (perfect >= 25) awardBadge('perfect_25', opts);
+    if (orals.length >= 10) awardBadge('oral_marathon', opts);
+    if (defenses.length >= 1) awardBadge('defense_ready', opts);
+    checkAccuracyBadge(opts);
+    checkLevelBadges(opts);
   }
 
   function importLegacy() {
@@ -14012,6 +14054,7 @@ window.QUIZ.push(
     const st = getStore();
     if ((st.stats.reviews || 0) >= 1) awardBadge('first_steps');
     if ((st.stats.reviews || 0) >= 100) awardBadge('century');
+    if ((st.stats.reviews || 0) >= 500) awardBadge('review_500');
     const srs = api.srsOf(card.id);
     if (srs && Number(srs.lapses) > 0 && Number(srs.reps) >= 3) awardBadge('comeback');
     if ((st.stats.reviews || 0) % 10 === 0 && matureCount() >= 100) awardBadge('deep_freeze');
@@ -14040,6 +14083,7 @@ window.QUIZ.push(
     }
     bump('quizTotal', 1);
     if (correct) bump('quizCorrect', 1);
+    checkAccuracyBadge();
     save();
   }
 
@@ -14057,6 +14101,7 @@ window.QUIZ.push(
     if (total >= 10 && pct >= 80) bump('quiz80', 1);
     const st = getStore();
     if (Array.isArray(st.stats.quizzes) && st.stats.quizzes.length >= 10) awardBadge('quiz_rookie');
+    checkMilestoneBadges();
     save();
   }
 
@@ -14084,6 +14129,7 @@ window.QUIZ.push(
       enqueue({ type: 'session_bonus', xp: S.XP.oralStrongBonus, meta: { kind: 'oral_strong', avg } });
       awardBadge('oral_ace');
     }
+    checkMilestoneBadges();
     save();
   }
 
@@ -14119,8 +14165,17 @@ window.QUIZ.push(
     state = st.gamify;
     if (!state.meta.created) state.meta.created = now();
     if (!state.meta.migratedLegacy && options.importLegacy !== false) importLegacy();
+    const streakStats = (getStore().stats || {}).streak || {};
+    state.streaks = {
+      current: Math.max(Number(state.streaks.current) || 0, Number(streakStats.current) || 0),
+      best: Math.max(Number(state.streaks.best) || 0, Number(streakStats.best) || 0),
+    };
     ensureToday();
     normalizeCosmetics();
+    const backfillOpts = { silent: true, noRefresh: true };
+    checkStreakBadges(backfillOpts);
+    checkMasteryBadges(backfillOpts);
+    checkMilestoneBadges(backfillOpts);
     save();
     lastKnownLevel = level();
     refreshTopbar();
