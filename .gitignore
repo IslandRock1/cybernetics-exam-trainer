@@ -18,6 +18,7 @@ venv/
 # Course material is not redistributed (copyrighted lecture PDFs and transcripts).
 *.pdf
 extracted/
+trainer/slides/
 
 # OS / editor noise
 .DS_Store

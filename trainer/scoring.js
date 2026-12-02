@@ -74,9 +74,11 @@
   const BANNERS = Object.freeze([
     { id: 'grid', name: 'Signal Grid', level: 1, unlockHint: 'Default' },
     { id: 'waves', name: 'Standing Wave', level: 5, unlockHint: 'Level 5' },
+    { id: 'pink', name: 'Pink Glow', level: 8, unlockHint: 'Level 8' },
     { id: 'kalman', name: 'Kalman Flow', level: 12, unlockHint: 'Level 12' },
     { id: 'orbit', name: 'Phase Orbit', level: 20, unlockHint: 'Level 20' },
     { id: 'aurora', name: 'Aurora Loop', level: 30, unlockHint: 'Level 30' },
+    { id: 'bullseye', name: 'Bullseye', level: 1, unlockHint: '90% quiz accuracy (20+ answers)', accuracy: 90 },
   ]);
 
   /* Avatar frames. */
@@ -86,7 +88,9 @@
     { id: 'signal', name: 'Signal Ring', level: 12, unlockHint: 'Level 12' },
     { id: 'quantum', name: 'Quantum Halo', level: 20, unlockHint: 'Level 20' },
     { id: 'gold', name: 'Gold Standard', level: 30, unlockHint: 'Level 30' },
+    { id: 'sharpshooter', name: 'Sharpshooter', level: 1, unlockHint: '90% quiz accuracy (20+ answers)', accuracy: 90 },
   ]);
+
 
   function titleForLevel(level) {
     let out = TITLES[0];
@@ -102,32 +106,48 @@
     return AVATARS.find(a => a.id === id) || AVATARS[0];
   }
 
-  function avatarUnlocked(level, id) {
-    return AVATARS.some(a => a.id === id && level >= a.level);
+  /* A cosmetic can require a level, a quiz-accuracy score, or both. */
+  function cosmeticUnlocked(item, level, accuracy) {
+    if (!item) return false;
+    if (level < item.level) return false;
+    if (item.accuracy != null) {
+      if (accuracy === null || accuracy === undefined) return false;
+      const value = Number(accuracy);
+      if (!Number.isFinite(value) || value < item.accuracy) return false;
+    }
+    return true;
+  }
+
+  function avatarUnlocked(level, id, accuracy) {
+    const item = AVATARS.find(a => a.id === id);
+    return !!item && cosmeticUnlocked(item, level, accuracy);
   }
 
   function themeById(id) {
     return THEMES.find(t => t.id === id) || THEMES[0];
   }
 
-  function themeUnlocked(level, id) {
-    return THEMES.some(t => t.id === id && level >= t.level);
+  function themeUnlocked(level, id, accuracy) {
+    const item = THEMES.find(t => t.id === id);
+    return !!item && cosmeticUnlocked(item, level, accuracy);
   }
 
   function bannerById(id) {
     return BANNERS.find(b => b.id === id) || BANNERS[0];
   }
 
-  function bannerUnlocked(level, id) {
-    return BANNERS.some(b => b.id === id && level >= b.level);
+  function bannerUnlocked(level, id, accuracy) {
+    const item = BANNERS.find(b => b.id === id);
+    return !!item && cosmeticUnlocked(item, level, accuracy);
   }
 
   function frameById(id) {
     return FRAMES.find(f => f.id === id) || FRAMES[0];
   }
 
-  function frameUnlocked(level, id) {
-    return FRAMES.some(f => f.id === id && level >= f.level);
+  function frameUnlocked(level, id, accuracy) {
+    const item = FRAMES.find(f => f.id === id);
+    return !!item && cosmeticUnlocked(item, level, accuracy);
   }
 
   function levelProgress(xp) {
@@ -268,6 +288,7 @@
     levelFromXp,
     titleForLevel,
     titlesUnlocked,
+    cosmeticUnlocked,
     avatarById,
     avatarUnlocked,
     themeById,

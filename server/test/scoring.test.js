@@ -66,6 +66,13 @@ test('badges, titles and avatars are unique and ordered', () => {
   assert.ok(S.themeUnlocked(5, 'nebula'));
   assert.ok(S.bannerUnlocked(1, 'grid'));
   assert.equal(S.bannerUnlocked(1, 'aurora'), false);
+  assert.equal(S.bannerUnlocked(1, 'pink'), false);
+  assert.ok(S.bannerUnlocked(8, 'pink'));
+  assert.equal(S.bannerUnlocked(1, 'bullseye'), false);
+  assert.equal(S.bannerUnlocked(1, 'bullseye', 89), false);
+  assert.ok(S.bannerUnlocked(1, 'bullseye', 90));
+  assert.equal(S.frameUnlocked(1, 'sharpshooter'), false);
+  assert.ok(S.frameUnlocked(1, 'sharpshooter', 95));
   assert.ok(S.frameUnlocked(12, 'signal'));
   assert.equal(S.levelProgress(0).level, 1);
   assert.equal(S.levelProgress(0).pct, 0);

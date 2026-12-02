@@ -156,6 +156,41 @@
     return S.levelFromXp(xp());
   }
 
+  /* Quiz accuracy used for accuracy-gated cosmetics. When the player has
+     joined the Arena the server is the authority; otherwise use local history. */
+  function localQuizAccuracy() {
+    let correct = 0;
+    let total = 0;
+    try {
+      const st = getStore();
+      const quizzes = st && st.stats && Array.isArray(st.stats.quizzes) ? st.stats.quizzes : [];
+      for (const q of quizzes) {
+        correct += Number(q.correct) || 0;
+        total += Number(q.total) || 0;
+      }
+    } catch (e) {
+      return null;
+    }
+    return S.accuracyPct(correct, total, S.MIN_QUIZ_ANSWERS);
+  }
+
+  function cosmeticAccuracy() {
+    if (state && state.player && state.server && state.server.accuracy) {
+      return state.server.accuracy.qualified ? state.server.accuracy.pct : null;
+    }
+    return localQuizAccuracy();
+  }
+
+  function unlocked(kind, item) {
+    const lv = level();
+    const acc = cosmeticAccuracy();
+    if (kind === 'avatar') return S.avatarUnlocked(lv, item.id, acc);
+    if (kind === 'banner') return S.bannerUnlocked(lv, item.id, acc);
+    if (kind === 'frame') return S.frameUnlocked(lv, item.id, acc);
+    if (kind === 'theme') return S.themeUnlocked(lv, item.id, acc);
+    return S.cosmeticUnlocked(item, lv, acc);
+  }
+
   function reloadCache() {
     try {
       const raw = localStorage.getItem(CACHE_KEY);
@@ -183,15 +218,16 @@
 
   function normalizeCosmetics() {
     const lv = level();
+    const acc = cosmeticAccuracy();
     if (!S.titlesUnlocked(lv).some(t => t.name === state.titles.selected)) {
       state.titles.selected = S.titleForLevel(lv).name;
     }
-    if (!S.avatarUnlocked(lv, state.avatar)) {
-      const unlocked = S.AVATARS.filter(a => lv >= a.level);
+    if (!S.avatarUnlocked(lv, state.avatar, acc)) {
+      const unlocked = S.AVATARS.filter(a => S.avatarUnlocked(lv, a.id, acc));
       state.avatar = (unlocked[unlocked.length - 1] || S.AVATARS[0]).id;
     }
-    if (!S.bannerUnlocked(lv, state.banner)) state.banner = S.BANNERS[0].id;
-    if (!S.frameUnlocked(lv, state.frame)) state.frame = S.FRAMES[0].id;
+    if (!S.bannerUnlocked(lv, state.banner, acc)) state.banner = S.BANNERS[0].id;
+    if (!S.frameUnlocked(lv, state.frame, acc)) state.frame = S.FRAMES[0].id;
     state.showcase = (Array.isArray(state.showcase) ? state.showcase : [])
       .filter(id => S.BADGE_BY_ID[id] && state.badges[id])
       .slice(0, 3);
@@ -970,6 +1006,80 @@
     }).join('') + '</div>';
   }
 
+  function showcaseIconsHtml(ids, cls) {
+    const list = (Array.isArray(ids) ? ids : []).filter(id => S.BADGE_BY_ID[id]);
+    if (!list.length) return '';
+    return '<span class="showcase-icons ' + esc(cls || '') + '">' + list.map(id => {
+      const b = S.BADGE_BY_ID[id];
+      return '<span title="' + esc(b.name + ' — ' + b.desc) + '">' + b.icon + '</span>';
+    }).join('') + '</span>';
+  }
+
+  function cosmeticSelectOptions(items, selected, kind) {
+    return items.map(item => {
+      const ok = unlocked(kind, item);
+      return '<option value="' + esc(item.id) + '"' + (item.id === selected ? ' selected' : '') + (ok ? '' : ' disabled') + '>' +
+        esc(item.name) + (ok ? '' : ' — 🔒 ' + esc(item.unlockHint || 'Locked')) + '</option>';
+    }).join('');
+  }
+
+  function cosmeticPreview(kind, item) {
+    if (kind === 'banner') return bannerStrip(item.id);
+    if (kind === 'frame') {
+      const initial = String((state.player && state.player.name) || '?').trim().charAt(0).toUpperCase() || '?';
+      return '<span class="avatar av-' + esc(state.avatar) + ' frame-' + esc(item.id) + ' cosmetic-avatar">' + esc(initial) + '</span>';
+    }
+    return '<span class="avatar av-' + esc(item.id) + ' cosmetic-avatar">' + esc(String(item.name).charAt(0)) + '</span>';
+  }
+
+  function cosmeticGallery(kind, label, items, selected) {
+    return '<div class="cosmetic-section"><div class="cosmetic-label">' + esc(label) + '</div><div class="cosmetic-grid">' +
+      items.map(item => {
+        const ok = unlocked(kind, item);
+        const isSelected = item.id === selected;
+        return '<button type="button" class="cosmetic-option' + (ok ? '' : ' locked') + (isSelected ? ' selected' : '') + '"' +
+          ' data-action="gamify-use-cosmetic" data-kind="' + esc(kind) + '" data-id="' + esc(item.id) + '"' +
+          (ok ? '' : ' disabled aria-disabled="true"') + '>' +
+          cosmeticPreview(kind, item) +
+          '<span class="co-name">' + esc(item.name) + '</span>' +
+          '<span class="co-hint">' + (ok ? (isSelected ? 'Equipped' : 'Tap to equip') : '🔒 ' + esc(item.unlockHint || 'Locked')) + '</span>' +
+          '</button>';
+      }).join('') +
+      '</div></div>';
+  }
+
+  function cosmeticsPanelHtml() {
+    const acc = cosmeticAccuracy();
+    const accText = acc == null ? 'not enough quiz answers yet' : acc + '%';
+    return '<div class="panel-head"><div><h2>Cosmetics</h2><div class="panel-sub">Every cosmetic is shown. Locked items stay locked until you meet their requirement.</div></div><span class="badge">Quiz accuracy ' + esc(accText) + '</span></div>' +
+      cosmeticGallery('avatar', 'Avatars', S.AVATARS, state.avatar) +
+      cosmeticGallery('banner', 'Profile banners', S.BANNERS, state.banner) +
+      cosmeticGallery('frame', 'Avatar frames', S.FRAMES, state.frame) +
+      '<p class="hint">Accuracy cosmetics unlock at 90% over at least ' + S.MIN_QUIZ_ANSWERS + ' quiz answers. Themes are in Settings → Appearance.</p>';
+  }
+
+  function useCosmetic(kind, id) {
+    const lists = { avatar: S.AVATARS, banner: S.BANNERS, frame: S.FRAMES };
+    const item = (lists[kind] || []).find(x => x.id === id);
+    if (!item) return;
+    if (!unlocked(kind, item)) {
+      toast('Still locked — ' + (item.unlockHint || 'keep studying.'));
+      return;
+    }
+    if (kind === 'avatar') state.avatar = item.id;
+    else if (kind === 'banner') state.banner = item.id;
+    else if (kind === 'frame') state.frame = item.id;
+    if (state.player) {
+      state.profileDirty = true;
+      save();
+      scheduleProfile();
+    } else {
+      save();
+    }
+    toast(item.name + ' equipped.');
+    refreshUI();
+  }
+
   function profileCardHtml() {
     if (!state.player) {
       if (!apiBase()) {
@@ -1042,16 +1152,16 @@
       S.titlesUnlocked(p.level).map(t => '<option value="' + esc(t.name) + '"' + (t.name === state.titles.selected ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') +
       '</select></div>' +
       '<div class="field"><label for="profileAvatar">Avatar</label><select id="profileAvatar">' +
-      S.AVATARS.filter(a => p.level >= a.level).map(a => '<option value="' + esc(a.id) + '"' + (a.id === state.avatar ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') +
+      cosmeticSelectOptions(S.AVATARS, state.avatar, 'avatar') +
       '</select></div>' +
       '<div class="field"><label for="profileBanner">Banner</label><select id="profileBanner">' +
-      S.BANNERS.filter(b => p.level >= b.level).map(b => '<option value="' + esc(b.id) + '"' + (b.id === state.banner ? ' selected' : '') + '>' + esc(b.name) + '</option>').join('') +
+      cosmeticSelectOptions(S.BANNERS, state.banner, 'banner') +
       '</select></div>' +
       '<div class="field"><label for="profileFrame">Avatar frame</label><select id="profileFrame">' +
-      S.FRAMES.filter(f => p.level >= f.level).map(f => '<option value="' + esc(f.id) + '"' + (f.id === state.frame ? ' selected' : '') + '>' + esc(f.name) + '</option>').join('') +
+      cosmeticSelectOptions(S.FRAMES, state.frame, 'frame') +
       '</select></div>' +
-      '<div class="field"><label>Badge showcase — pick up to 3</label><div class="badge-pick">' +
-      S.BADGES.filter(b => state.badges[b.id]).map(b => '<label><input type="checkbox" data-showcase value="' + esc(b.id) + '"' + (state.showcase.includes(b.id) ? ' checked' : '') + '> <span>' + b.icon + ' ' + esc(b.name) + '</span></label>').join('') +
+      '<div class="field"><label>Badge showcase — pick up to 3 <span class="hint" id="showcaseCount">' + state.showcase.length + '/3 selected</span></label><div class="badge-pick">' +
+      (S.BADGES.filter(b => state.badges[b.id]).map(b => '<label><input type="checkbox" data-showcase value="' + esc(b.id) + '"' + (state.showcase.includes(b.id) ? ' checked' : '') + '> <span>' + b.icon + ' ' + esc(b.name) + '</span></label>').join('') || '<span class="hint">Earn a badge to add it to your showcase.</span>') +
       '</div></div>' +
       '<button class="btn btn-primary" data-action="gamify-save-profile">Save profile</button>' +
       '</div></details>' +
@@ -1125,6 +1235,7 @@
         avatarHtml(r, 'avatar-podium') +
         '<div class="podium-name">' + esc(r.name) + '</div>' +
         '<div class="podium-title">' + esc(r.title) + '</div>' +
+        showcaseIconsHtml(r.showcase, 'podium-showcase') +
         '<div class="podium-value">' + valueHtml(r) + '</div>' +
         '</div>';
     };
@@ -1156,7 +1267,7 @@
           '<td>' + r.level + '</td>' +
           '<td class="lb-value">' + valueHtml(r) + '</td>' +
           '<td class="muted tiny">' + detailHtml(r) + '</td>' +
-          '<td><span class="badge">' + (r.badgeCount || 0) + '</span></td>' +
+          '<td><div class="lb-badge-cell"><span class="badge">' + (r.badgeCount || 0) + '</span>' + showcaseIconsHtml(r.showcase, 'lb-showcase') + '</div></td>' +
           '</tr>';
       }).join('') +
       '</tbody></table></div>';
@@ -1277,6 +1388,7 @@
       '</div></section>' +
       '<div id="arenaStatus">' + statusHtml() + '</div>' +
       '<section class="panel pad-lg" id="arenaProfile">' + profileCardHtml() + '</section>' +
+      '<section class="panel" id="arenaCosmetics">' + cosmeticsPanelHtml() + '</section>' +
       '<div class="arena-grid"><div class="stack">' +
       '<section class="panel" id="arenaBoardPanel">' + boardPanelHtml() + '</section>' +
       '<section class="panel" id="arenaBadges">' + badgesHtml() + '</section>' +
@@ -1334,6 +1446,7 @@
       setHtml('arenaStatus', statusHtml());
       setHtml('arenaQuests', questsHtml());
       setHtml('arenaBadges', badgesHtml());
+      setHtml('arenaCosmetics', cosmeticsPanelHtml());
       const active = document.activeElement;
       const typingProfile = active && active.matches && active.matches('input, textarea, select') && active.closest('#arenaProfile');
       if (!typingProfile) setProfileHtml(profileCardHtml());
@@ -1480,6 +1593,9 @@
         break;
       case 'gamify-save-profile':
         saveProfileFromForm();
+        break;
+      case 'gamify-use-cosmetic':
+        useCosmetic(el.dataset.kind, el.dataset.id);
         break;
       case 'gamify-hide':
         setHidden(!state.server.hidden);
@@ -1659,6 +1775,18 @@
       refreshUI();
     });
     window.addEventListener('offline', () => refreshUI());
+    document.addEventListener('change', (e) => {
+      const box = e.target && e.target.closest ? e.target.closest('[data-showcase]') : null;
+      if (!box) return;
+      const boxes = Array.from(document.querySelectorAll('[data-showcase]'));
+      const checked = boxes.filter(b => b.checked);
+      if (checked.length > 3) {
+        box.checked = false;
+        toast('Only 3 badges fit in the showcase; deselect one first.');
+      }
+      const count = document.getElementById('showcaseCount');
+      if (count) count.textContent = boxes.filter(b => b.checked).length + '/3 selected';
+    });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         scheduleFlush(500);

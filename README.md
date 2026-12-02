@@ -12,7 +12,8 @@ the shared leaderboard.
 - **Dashboard** — exam-aware adaptive plan, review forecast, lecture mastery and a mistake summary.
 - **Arena** — optional leaderboard with XP, levels, badges, daily quests, titles, themes, banners, avatar frames and badge showcases.
 - **Study** — SM-2 spaced-repetition flashcards with keyboard grading.
-- **Quiz** — practice mode with instant feedback, a timed exam mode, shuffled options and numeric variants.
+- **Quiz** — practice mode with instant feedback, a timed exam mode, shuffled options and numeric variants. Every question can open the lecture slide it came from.
+- **Slide viewer** — source tags on cards, quiz questions and reference concepts open the original PDF slide. Questions that cite several slides show all of them.
 - **Defense** — project-defense simulator for the individual Q&A, with optional local audio recording.
 - **Oral exam** — timed questions, model answers, rubrics and follow-ups.
 - **Lab** — interactive PID, pole map, Kalman update, sensor-fusion and Euler/RK4 playgrounds.
@@ -39,8 +40,13 @@ small server in `server/`.
 - **Badges** for study, quiz, oral, mastery and streak milestones.
 - **Daily quests** that rotate each day.
 - **Cosmetics** — unlockable app themes (Nebula, Deep Forest, Ember, Solar),
-  profile banners, avatar frames and a three-badge showcase. They are chosen in
-  the Arena and sync to the leaderboard profile.
+  profile banners, avatar frames and a three-badge showcase. All cosmetics are
+  visible in the gallery, including the locked ones and their unlock requirements.
+  Pink Glow is a pink image banner with white text; Bullseye and Sharpshooter
+  unlock from quiz accuracy (90% over at least 20 answers). Cosmetics are chosen
+  in the Arena and sync to the leaderboard profile.
+- **Badge showcase** — pick up to three earned badges. They appear on your profile
+  and next to your name on the podium and leaderboard.
 - **Leaderboard** boards for all-time XP, this week, per lecture, accuracy and
   streak, with a top-three podium.
 - **Offline queue** — XP earned while the server is down is stored locally and
@@ -104,14 +110,20 @@ Math is rendered with a bundled copy of **KaTeX**, so it works fully offline.
 
 ```powershell
 # from the Cybernetics folder
+python trainer/extract_slides.py   # optional: render the lecture PDFs to WebP
 python trainer/build.py
 ```
+
+`extract_slides.py` needs the lecture PDFs (which are not in the repository)
+plus `PyMuPDF` and `Pillow`. It writes `trainer/slides/`, which `build.py`
+inlines into the single-file app. If the folder is absent the app still builds;
+the slide viewer then shows the source label without an image.
 
 This reads `styles.css`, `arena.css`, `enhancements.css`, the bundled KaTeX
 runtime in `vendor/katex/`, `data/*.js`, `scoring.js`, `gamify.js`,
 `config.json` and `app.js`, then writes `../Cybernetics_Exam_Trainer.html` with
-everything inlined, including KaTeX fonts as base64 WOFF2. The study app needs
-no server, account or internet connection.
+everything inlined, including KaTeX fonts as base64 WOFF2 and any generated
+slide images. The study app needs no server, account or internet connection.
 
 `config.json` can set a default API base:
 
