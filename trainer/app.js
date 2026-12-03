@@ -447,18 +447,33 @@ function buildSession(opts = {}) {
   const maxReview = opts.reviewLimit ?? store.settings.reviewPerDay;
   const dueSel = due.slice(0, maxReview);
   const newSel = fresh.slice(0, maxNew);
-  const queue = interleave(dueSel, newSel).map(c => c.id);
-  return { queue, index: 0, revealed: false, numericChecked: false, results: [], relearned: new Set(), started: now(), lectures: filter, explicit: false };
+  let queue = interleave(dueSel, newSel).map(c => c.id);
+  let early = false;
+
+  /* Nothing due and no new cards left? Offer the cards closest to their next
+     due date as an early review instead of dead-ending the study tab. */
+  if (!queue.length && pool.length) {
+    const reviewed = pool
+      .filter(c => srsOf(c.id))
+      .sort((a, b) => (srsOf(a.id).due || 0) - (srsOf(b.id).due || 0));
+    const untouched = interleaveByLecture(pool.filter(c => isNew(c.id)));
+    const earlyLimit = Math.max(1, maxReview || 0, maxNew || 0);
+    queue = reviewed.concat(untouched).slice(0, earlyLimit).map(c => c.id);
+    early = queue.length > 0;
+  }
+
+  return { queue, index: 0, revealed: false, numericChecked: false, results: [], relearned: new Set(), started: now(), lectures: filter, explicit: false, early };
 }
 
 function startStudy(opts = {}) {
   session = buildSession(opts);
   if (!session.queue.length) {
     session = null;
-    toast(opts.cardIds ? 'No cards in that drill.' : 'Nothing due in that selection. Try new cards or a quiz.');
+    toast(opts.cardIds ? 'No cards in that drill.' : 'No cards found in that selection.');
     render();
     return;
   }
+  if (session.early) toast('Nothing due yet — starting an early review.');
   navigate('study');
 }
 
@@ -886,6 +901,7 @@ function studySetupView() {
   const fresh = pool.filter(c => isNew(c.id)).length;
   const newLimit = studySetup.newLimit ?? store.settings.newPerDay;
   const reviewLimit = studySetup.reviewLimit ?? store.settings.reviewPerDay;
+  const nothingReady = due === 0 && fresh === 0;
 
   return `<div class="study-shell stack">
     <section class="panel pad-lg">
@@ -902,6 +918,7 @@ function studySetupView() {
         <div class="field"><label for="reviewLimit">Review cards this session</label><input id="reviewLimit" type="number" min="0" max="500" value="${reviewLimit}"></div>
       </div>
       <button class="btn btn-primary btn-lg btn-block" data-action="start-study-filtered">Start session</button>
+      ${nothingReady ? '<p class="hint center" style="margin-top:.55rem">Nothing is due yet — start anyway for an early review.</p>' : ''}
       <p class="hint center" style="margin-top:.6rem">Keyboard: <span class="kbd">Space</span> reveal · <span class="kbd">1</span>–<span class="kbd">4</span> grade</p>
     </section>
   </div>`;
@@ -965,7 +982,7 @@ function viewStudy() {
       ${body}
       ${actions}
     </div>
-    <p class="hint center" style="margin-top:.8rem">${session.relearned.has(card.id) ? 'Relearning — this card will return once more.' : 'Answer out loud before revealing. That is what the oral exam asks for.'}</p>
+    <p class="hint center" style="margin-top:.8rem">${session.early ? 'Early review — nothing is due yet. Grades still update the schedule.' : session.relearned.has(card.id) ? 'Relearning — this card will return once more.' : 'Answer out loud before revealing. That is what the oral exam asks for.'}</p>
   </div>`;
 }
 

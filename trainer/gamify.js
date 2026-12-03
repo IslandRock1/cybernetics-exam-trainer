@@ -1027,10 +1027,13 @@
   }
 
   function avatarHtml(p, cls) {
-    const av = S.avatarById(p && p.avatar);
+    /* state.player only stores id/name/token on this device; the equipped
+       avatar/frame live on state, so use them when rendering the owner. */
+    const isSelf = !!(p && state && state.player && p === state.player);
+    const av = S.avatarById((p && p.avatar) || (isSelf ? state.avatar : null));
     const name = (p && p.name) || '?';
     const initial = String(name).trim().charAt(0).toUpperCase() || '?';
-    const rawFrame = p && p.frame ? p.frame : (state && state.frame);
+    const rawFrame = p && p.frame ? p.frame : (isSelf ? state.frame : null);
     const frame = S.frameById(rawFrame);
     return '<div class="avatar av-' + esc(av.id) + ' frame-' + esc(frame.id) + (cls ? ' ' + cls : '') + '">' + esc(initial) + '</div>';
   }
